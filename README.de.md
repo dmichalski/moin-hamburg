@@ -114,8 +114,9 @@ Echtzeit. Den Schlüssel in den Optionen eintragen; Moin Hamburg prüft ihn
 einmal. Danach hält es eine Verbindung zu aisstream.io und sendet nur den
 Schlüssel und einen Ausschnitt um den Hafen, vom Kreuzfahrtterminal Altona bis
 zur HafenCity. aisstream.io gibt keine Garantie: Ist der Dienst weg, bleiben
-die Schiffe eben weg. Ohne Schlüssel baut Moin Hamburg keine eigenen
-Verbindungen auf.
+die Schiffe eben weg; kommt mehrmals hintereinander nichts an (so sieht ein
+widerrufener Schlüssel aus), meldet es ein Reparaturhinweis. Ohne Schlüssel
+baut Moin Hamburg keine eigenen Verbindungen auf.
 
 ### Kalender-Stichworte
 

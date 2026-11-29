@@ -112,8 +112,9 @@ container ships under way, from live AIS reports. Enter the key in the options;
 Moin Hamburg checks it once. It then keeps one connection to aisstream.io and
 sends nothing but the key and a window around the harbour, from the Altona
 cruise terminal to the HafenCity. aisstream.io gives no guarantee: if it is
-down, the ships simply stay away. Without a key, Moin Hamburg opens no
-connections of its own.
+down, the ships simply stay away; if it sends nothing for several attempts in a
+row (a revoked key looks like that), a repair issue says so. Without a key,
+Moin Hamburg opens no connections of its own.
 
 ### Calendar keywords
 

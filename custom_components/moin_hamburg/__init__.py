@@ -11,6 +11,7 @@ from .const import (
     CONF_DEFAULT_THEME,
     DOMAIN,
     IMAGE_DIR,
+    ISSUE_AIS_FAILING,
     ISSUE_THEMES_NOT_LOADED,
     STORAGE_KEY,
     STORAGE_VERSION,
@@ -25,6 +26,7 @@ type MoinHamburgConfigEntry = ConfigEntry[MoinHamburgCoordinator]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MoinHamburgConfigEntry) -> bool:
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_AIS_FAILING)   # a new start, perhaps a new key: the feed tells again
     coordinator = MoinHamburgCoordinator(hass, entry)
     await coordinator.async_prepare()
     await coordinator.async_config_entry_first_refresh()
@@ -51,5 +53,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: MoinHamburgConfigEntry)
     await hass.async_add_executor_job(files.remove)
     await Store(hass, STORAGE_VERSION, STORAGE_KEY).async_remove()
     ir.async_delete_issue(hass, DOMAIN, ISSUE_THEMES_NOT_LOADED)
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_AIS_FAILING)
     if hass.services.has_service('frontend', 'reload_themes'):
         await hass.services.async_call('frontend', 'reload_themes', blocking=True)

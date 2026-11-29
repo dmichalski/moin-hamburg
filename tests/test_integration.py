@@ -1,5 +1,6 @@
 """The integration in Home Assistant: setup, entities, files on disk, theme, options, removal."""
 import datetime as dt
+import json
 import pathlib
 import re
 
@@ -378,7 +379,7 @@ async def test_ais_feed(hass, monkeypatch, socket_enabled):
         seen.append(sub)
         await ws.send_json({'MessageType': 'SubscriptionConfirmation', 'Message': {'CompressionEnabled': True}})
         await ws.send_json(ais(1, 'ShipStaticData', Name='AIDAPRIMA', Type=60, Dimension={'A': 250, 'B': 50, 'C': 16, 'D': 16}))
-        await ws.send_json(ais(1, 'PositionReport', Sog=0.1))
+        await ws.send_bytes(json.dumps(ais(1, 'PositionReport', Sog=0.1)).encode())   # aisstream.io sends binary frames
         async for _ in ws:
             pass
     server, url = await fake_aisstream(talk)
@@ -393,6 +394,68 @@ async def test_ais_feed(hass, monkeypatch, socket_enabled):
     assert seen == [ships.subscription('secret-key')]
     assert feed.shown() == {'cruise'} and feed.connected and feed.messages == 3
     assert feed.diagnostics()['big_ships'][0]['name'] == 'AIDAPRIMA'
+    task.cancel()
+    await server.close()
+
+
+async def test_ais_key_check(hass, monkeypatch, socket_enabled):
+    """Only a clear answer counts against a key; a service that is merely slow gets the benefit of the doubt."""
+    import asyncio
+    from custom_components.moin_hamburg import ais as ais_module, ships
+    answers = []
+
+    async def talk(ws, sub):
+        answer = answers.pop(0)
+        if answer == 'slow':
+            await asyncio.sleep(1)
+        elif answer != 'close':
+            await ws.send_json(answer)
+    server, url = await fake_aisstream(talk)
+    monkeypatch.setattr(ships, 'URL', url)
+    monkeypatch.setattr(ais_module, 'CHECK_TIMEOUT', .3)
+    for answer, result in (({'MessageType': 'SubscriptionConfirmation', 'Message': {}}, None),
+                           ({'error': 'Api Key Is Not Valid'}, 'ais_invalid_key'),
+                           ('close', 'ais_invalid_key'),          # what aisstream.io does with a wrong key
+                           ('slow', None)):
+        answers.append(answer)
+        assert await ais_module.async_check_key(hass, 'k') == result, answer
+    await server.close()
+    assert await ais_module.async_check_key(hass, 'k') == 'ais_cannot_connect'
+
+
+async def test_ais_feed_that_gets_nothing(hass, monkeypatch, socket_enabled):
+    """A refused key: after several attempts without a report a repair issue; the first report takes it away."""
+    import asyncio
+    from homeassistant.helpers import issue_registry as ir
+    from custom_components.moin_hamburg import ais as ais_module, ships
+    refuse = [True]
+
+    async def talk(ws, sub):
+        if not refuse[0]:
+            await ws.send_json(ais(1, 'PositionReport', Sog=3))
+            async for _ in ws:
+                pass
+    server, url = await fake_aisstream(talk)
+    monkeypatch.setattr(ships, 'URL', url)
+    monkeypatch.setattr(ais_module, 'RETRY_FIRST', 0)
+    monkeypatch.setattr(ais_module, 'RETRY_MAX', 0)
+
+    async def nothing():
+        pass
+    feed = ais_module.AisFeed(hass, 'revoked', nothing)
+    task = hass.async_create_background_task(feed.run(), 'test AIS')
+    registry = ir.async_get(hass)
+    for _ in range(200):
+        await asyncio.sleep(.01)
+        if registry.async_get_issue(DOMAIN, 'ais_failing'):
+            break
+    assert registry.async_get_issue(DOMAIN, 'ais_failing') and feed.failures >= 5 and 'closed' in feed.last_error
+    refuse[0] = False
+    for _ in range(200):
+        await asyncio.sleep(.01)
+        if feed.messages:
+            break
+    assert feed.messages and feed.failures == 0 and not registry.async_get_issue(DOMAIN, 'ais_failing')
     task.cancel()
     await server.close()
 

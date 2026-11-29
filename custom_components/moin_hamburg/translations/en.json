@@ -175,6 +175,10 @@
     "themes_not_loaded": {
       "title": "The Moin Hamburg themes are not loaded",
       "description": "The integration writes its themes to `themes/moin-hamburg.yaml` in your configuration folder, but Home Assistant does not load themes from there. Add this to `configuration.yaml` and restart Home Assistant:\n\n```yaml\nfrontend:\n  themes: !include_dir_merge_named themes\n```"
+    },
+    "ais_failing": {
+      "title": "aisstream.io sends no ships",
+      "description": "Moin Hamburg has tried several times to get AIS reports from aisstream.io and received none. Perhaps the key is no longer valid, or the service is down. Check the key under *Account* on aisstream.io and enter it again in the Moin Hamburg options, or remove it there to do without ships. Moin Hamburg keeps trying; this note disappears with the first report."
     }
   },
   "exceptions": {

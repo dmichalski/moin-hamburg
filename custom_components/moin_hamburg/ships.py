@@ -24,8 +24,10 @@ CRUISE_LENGTH = 150        # m
 CONTAINER_LENGTH = 250     # m
 MOORED = .5                # knots and less: lying at the terminal
 UNDER_WAY = 2              # knots and more
-# Moored ships report every three minutes, ships under way every few seconds.
-MOORED_FRESH = dt.timedelta(minutes=15)
+# Moored ships report every three minutes, ships under way every few seconds -- but aisstream.io passes on only
+# part of them: a cruise ship at the terminal went seven minutes without a single position. It lies there for half
+# a day and vanishes with its first report under way, so an hour without news still counts.
+MOORED_FRESH = dt.timedelta(minutes=60)
 UNDER_WAY_FRESH = dt.timedelta(minutes=5)
 FORGET = dt.timedelta(hours=6)  # a ship not heard of for this long goes
 

@@ -27,3 +27,4 @@ STORAGE_KEY = f'{DOMAIN}.memory'
 STORAGE_VERSION = 1
 
 ISSUE_THEMES_NOT_LOADED = 'themes_not_loaded'
+ISSUE_AIS_FAILING = 'ais_failing'

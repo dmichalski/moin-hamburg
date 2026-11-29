@@ -5,7 +5,7 @@ What changed for you in each release. The Marketplace shows the same text when i
 From 1.0 on, the version numbers follow [Semantic Versioning](https://semver.org/): the options, the entity IDs
 and the parts of the state key stay as they are until 2.0.
 
-## 1.0.0 – unreleased
+## 1.0.0 – 2026-11-29
 
 **Home matches.** Two new special days, by keyword in your calendars, while the match lasts: the floodlights of
 the Millerntor for FC St. Pauli, just behind the Elbphilharmonie, and those of the Volksparkstadion for the HSV,
@@ -17,8 +17,9 @@ far off in the west. Fixture lists name the home side first, so the default keyw
 
 **Ships.** Optional, with a free key from aisstream.io: a cruise ship lying at a terminal and big container
 ships under way, from live AIS reports. Moin Hamburg then keeps one connection to aisstream.io and sends only the
-key and a window around the harbour. Without a key nothing changes, and no connection is made. The diagnostics
-show the state of the feed, never the key.
+key and a window around the harbour. Without a key nothing changes, and no connection is made. The options turn a
+key down only when aisstream.io clearly refuses it; if the feed then gets nothing for several attempts in a row, a
+repair issue says so. The diagnostics show the state of the feed, never the key.
 
 **Showcase page:** home matches and ships to try out; the page no longer mixes renderer files of two versions
 from the browser cache.

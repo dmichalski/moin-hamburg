@@ -37,8 +37,8 @@ def harbour(*messages, now=NOON):
 def test_cruise_ship_at_the_terminal():
     h = harbour(static(1, 60, 300, 'AIDAPRIMA'), position(1, .1))
     assert h.shown(NOON) == {'cruise'}
-    assert h.shown(NOON + dt.timedelta(minutes=15)) == {'cruise'}
-    assert h.shown(NOON + dt.timedelta(minutes=16)) == frozenset()            # no position for too long
+    assert h.shown(NOON + dt.timedelta(minutes=60)) == {'cruise'}           # aisstream.io passes on few reports
+    assert h.shown(NOON + dt.timedelta(minutes=61)) == frozenset()            # no position for too long
     assert harbour(static(1, 60, 300), position(1, 8)).shown(NOON) == frozenset()     # leaving
     assert harbour(static(1, 60, 60), position(1, 0)).shown(NOON) == frozenset()      # a harbour ferry
 
