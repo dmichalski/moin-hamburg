@@ -42,7 +42,7 @@
           "default_theme": "Moin Hamburg als Standard-Theme setzen",
           "disabled_days": "Besondere Tage, die wegbleiben",
           "schnack": "Hamburger Schnack",
-          "ais_key": "aisstream.io-API-Schlüssel (Schiffe)"
+          "ships": "Große Schiffe zeigen (AIS)"
         },
         "data_description": {
           "weather": "Eine Wetter-Entität mit stündlicher Vorhersage, etwa Met.no oder DWD.",
@@ -53,7 +53,7 @@
           "default_theme": "Für alle Benutzer und Geräte. Sonst im Profil „moin-hamburg“ oder „moin-hamburg-still“ wählen.",
           "disabled_days": "Diese Tage werden nie gezeichnet.",
           "schnack": "Bei deutscher Sprache: den ganzen Tag „Moin“, bei Regen „Schietwetter“, Wünsche auf Platt.",
-          "ais_key": "Optional. Ein kostenloser Schlüssel von aisstream.io (mit GitHub anmelden, dann Account). Damit hält Moin Hamburg eine Verbindung zu aisstream.io und zeigt Kreuzfahrtschiffe am Terminal und große Containerschiffe in Fahrt. Gesendet werden nur der Schlüssel und ein Ausschnitt um den Hafen."
+          "ships": "Kreuzfahrtschiffe am Terminal und große Containerschiffe in Fahrt, nach den AIS-Daten von Open Waters (openwaters.io; für private Nutzung kostenlos, ohne Schlüssel). Alle fünf Minuten fragt Moin Hamburg nach den Schiffen in einem Ausschnitt um den Hafen; sonst wird nichts gesendet."
         },
         "sections": {
           "keywords": {
@@ -75,9 +75,7 @@
       }
     },
     "error": {
-      "not_st_pauli": "Das ist nicht der Pegel Hamburg St. Pauli. Nur zu dem passen die Tidemarken.",
-      "ais_invalid_key": "aisstream.io hat diesen Schlüssel nicht angenommen.",
-      "ais_cannot_connect": "aisstream.io hat nicht geantwortet. Später noch einmal versuchen."
+      "not_st_pauli": "Das ist nicht der Pegel Hamburg St. Pauli. Nur zu dem passen die Tidemarken."
     }
   },
   "selector": {
@@ -177,8 +175,8 @@
       "description": "Die Integration schreibt ihre Themes nach `themes/moin-hamburg.yaml` im Konfigurationsordner, Home Assistant lädt von dort aber keine Themes. In der `configuration.yaml` ergänzen und Home Assistant neu starten:\n\n```yaml\nfrontend:\n  themes: !include_dir_merge_named themes\n```"
     },
     "ais_failing": {
-      "title": "aisstream.io liefert keine Schiffe",
-      "description": "Moin Hamburg hat mehrmals versucht, AIS-Meldungen von aisstream.io zu bekommen, und keine erhalten. Vielleicht gilt der Schlüssel nicht mehr, oder der Dienst ist gestört. Den Schlüssel bei aisstream.io unter *Account* prüfen und in den Optionen von Moin Hamburg neu eintragen, oder ihn dort entfernen, um ohne Schiffe auszukommen. Moin Hamburg versucht es weiter; dieser Hinweis verschwindet mit der ersten Meldung."
+      "title": "Open Waters liefert keine Schiffe",
+      "description": "Moin Hamburg hat Open Waters (openwaters.io) mehrmals hintereinander vergeblich nach den Schiffen im Hafen gefragt. Vielleicht ist der Dienst gestört oder hat sich geändert. Moin Hamburg fragt weiter; dieser Hinweis verschwindet mit der ersten Antwort. Ohne Schiffe geht es, wenn man sie in den Optionen von Moin Hamburg abschaltet."
     }
   },
   "exceptions": {

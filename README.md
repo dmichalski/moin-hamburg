@@ -28,7 +28,7 @@ fireworks, Pride and a hot evening](https://dmichalski.github.io/moin-hamburg/sh
 | Heat, cold, fog, thunder, snow cover, storm surge | temperatures, forecast, warnings; snow cover after two hours of snow at 1 °C or less, gone after six hours above 3 °C; a storm surge also from the gauge, 1.5 m above mean high tide |
 | Ice drift: pack ice on the Elbe, ice along the quay | four days of frost without a reading above 0 °C; gone after two days without frost |
 | Storm balls on the signal mast | storm and hurricane warnings |
-| Big ships: a cruise ship at the terminal, a container ship under way | AIS reports from aisstream.io, only with a key (see *Ships*) |
+| Big ships: a cruise ship at the terminal, a container ship under way | live AIS data from Open Waters, if switched on (see *Ships*) |
 | Special days | the date, your calendars, the bin collection |
 
 Only one special day is drawn at a time, the most important: a quiet day
@@ -87,7 +87,7 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 | Make Moin Hamburg the default theme | for all users and devices; otherwise choose the theme in your profile |
 
 The options add the calendar keywords, the special days to leave out,
-Hamburger Schnack and the key for the ships.
+Hamburger Schnack and the ships.
 
 For the tide, first add the *PEGELONLINE* integration, which comes with Home
 Assistant, and pick the station "HAMBURG ST. PAULI". Moin Hamburg reads its
@@ -106,15 +106,18 @@ birthday.
 
 ### Ships
 
-With a free key from [aisstream.io](https://aisstream.io) (sign in with GitHub,
-then *Account*), the picture shows a cruise ship lying at a terminal and big
-container ships under way, from live AIS reports. Enter the key in the options;
-Moin Hamburg checks it once. It then keeps one connection to aisstream.io and
-sends nothing but the key and a window around the harbour, from the Altona
-cruise terminal to the HafenCity. aisstream.io gives no guarantee: if it is
-down, the ships simply stay away; if it sends nothing for several attempts in a
-row (a revoked key looks like that), a repair issue says so. Without a key,
-Moin Hamburg opens no connections of its own.
+Switched on in the options, the picture shows a cruise ship lying at a
+terminal and big container ships under way, from the live AIS data of
+[Open Waters](https://openwaters.io/ais/), free for personal use and without a
+key. Every five minutes Moin Hamburg asks for the ships in a window around the
+harbour, from the Altona cruise terminal to the HafenCity, and sends nothing
+else. The picture and `sensor.moin_hamburg_skyline` then name the sources, as
+they ask. Open Waters gives no guarantee: if it is down, the ships simply stay
+away, and after several failed requests in a row a repair issue says so.
+Switched off, Moin Hamburg opens no connections of its own.
+
+Version 1.0 took the ships from aisstream.io with a key; aisstream.io closes at
+the end of 2026. A key stored then switches the ships on.
 
 ### Calendar keywords
 

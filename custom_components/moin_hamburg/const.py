@@ -15,7 +15,8 @@ CONF_DEFAULT_THEME = 'default_theme'
 CONF_KEYWORDS = 'keywords'
 CONF_DISABLED_DAYS = 'disabled_days'
 CONF_SCHNACK = 'schnack'
-CONF_AIS_KEY = 'ais_key'
+CONF_SHIPS = 'ships'
+CONF_AIS_KEY = 'ais_key'           # 1.0 only (aisstream.io); a stored key means ships on
 
 THEME = 'moin-hamburg'
 THEME_STILL = 'moin-hamburg-still'

@@ -5,6 +5,17 @@ What changed for you in each release. The Marketplace shows the same text when i
 From 1.0 on, the version numbers follow [Semantic Versioning](https://semver.org/): the options, the entity IDs
 and the parts of the state key stay as they are until 2.0.
 
+## 1.1.0 – 2026-12-05
+
+**Ships from Open Waters.** aisstream.io closes at the end of 2026 and no longer gives out keys. The ships now come
+from [Open Waters](https://openwaters.io/ais/), free for personal use and without a key: switch them on in the
+options. Every five minutes Moin Hamburg asks for the vessels in the harbour window, one request and no lasting
+connection, and a ship lying at a terminal is there right after the start. The picture and the skyline sensor name
+the AIS sources, as they ask. After several failed requests in a row a repair issue says so.
+
+An aisstream.io key from 1.0 switches the ships on; it goes when the options are saved next. The key field and its
+check are gone, nothing else changes.
+
 ## 1.0.0 – 2026-11-29
 
 **Home matches.** Two new special days, by keyword in your calendars, while the match lasts: the floodlights of

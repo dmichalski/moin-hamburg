@@ -33,6 +33,11 @@ class SkylineImage(MoinHamburgEntity, ImageEntity):
         self._shown = self._url()
         self._attr_image_last_updated = dt_util.utcnow()
 
+    @property
+    def attribution(self) -> str | None:
+        """With the ships on, the picture credits the AIS sources, as they ask."""
+        return self.coordinator.ships.attribution if self.coordinator.ships else None
+
     def _url(self) -> str:
         data = self.coordinator.data
         return data.image if self.coordinator.animated else data.still

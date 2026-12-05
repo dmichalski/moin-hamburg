@@ -14,7 +14,11 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.debounce import Debouncer
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_change,
+    async_track_time_interval,
+)
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.sun import get_astral_observer
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -22,7 +26,8 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import SpeedConverter, TemperatureConverter
 
 from . import state
-from .ais import AisFeed
+from .ais import INTERVAL as SHIP_INTERVAL
+from .ais import ShipWatch
 from .const import (
     CONF_AIS_KEY,
     CONF_BIN_CALENDARS,
@@ -30,6 +35,7 @@ from .const import (
     CONF_EVENT_CALENDARS,
     CONF_KEYWORDS,
     CONF_SCHNACK,
+    CONF_SHIPS,
     CONF_WARNINGS,
     CONF_WATER_LEVEL,
     CONF_WEATHER,
@@ -81,8 +87,8 @@ class MoinHamburgCoordinator(DataUpdateCoordinator[Snapshot]):
         self.memory = state.Memory()
         self.animated = True
         self.last_inputs: state.Inputs | None = None   # for the diagnostics
-        key = str(entry.options.get(CONF_AIS_KEY) or '').strip()
-        self.ais = AisFeed(hass, key, self.async_request_refresh) if key else None
+        ships_on = entry.options.get(CONF_SHIPS, bool(entry.options.get(CONF_AIS_KEY)))  # a 1.0 key means ships on
+        self.ships = ShipWatch(hass, self.async_request_refresh) if ships_on else None
 
     @property
     def options(self) -> dict[str, Any]:
@@ -97,6 +103,9 @@ class MoinHamburgCoordinator(DataUpdateCoordinator[Snapshot]):
         if not stored.get('secret'):
             await self.store.async_save(self._stored())
         await self.hass.async_add_executor_job(self.files.prepare)
+        if self.ships:
+            from homeassistant.loader import async_get_integration
+            self.ships.version = str((await async_get_integration(self.hass, DOMAIN)).version)
         flags = self.hass.data.setdefault(DOMAIN, {})
         if not flags.get('static_path') and self.hass.http is not None:
             from homeassistant.components.http import StaticPathConfig
@@ -112,8 +121,9 @@ class MoinHamburgCoordinator(DataUpdateCoordinator[Snapshot]):
                  async_track_state_change_event(
                      self.hass, [self.options[CONF_WEATHER], *self.options.get(CONF_WARNINGS, [])], refresh)]
 
-        if self.ais:
-            self.config_entry.async_create_background_task(self.hass, self.ais.run(), f'{DOMAIN} AIS feed')
+        if self.ships:
+            self.config_entry.async_create_background_task(self.hass, self.ships.poll(), f'{DOMAIN} ships')
+            stops.append(async_track_time_interval(self.hass, self.ships.poll, SHIP_INTERVAL))
 
         def stop() -> None:
             for unsubscribe in stops:
@@ -132,7 +142,7 @@ class MoinHamburgCoordinator(DataUpdateCoordinator[Snapshot]):
         bin_day = bool(await self._calendar_titles(self.options.get(CONF_BIN_CALENDARS, []), day, day + dt.timedelta(days=1)))
         inputs = state.Inputs(now, self._sun_elevation(), await self._weather(now), tuple(self._warnings()),
                               tuple(titles), bin_day, self._water_level(),
-                              self.ais.shown() if self.ais else frozenset())
+                              self.ships.shown() if self.ships else frozenset())
         self.last_inputs = inputs
         result, memory = state.update(inputs, self.memory, self.settings())
         # The clocks of the last update and the last gauge reading move every time; neither needs saving at once.

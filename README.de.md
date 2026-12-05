@@ -28,7 +28,7 @@ Kirschblütenfest, CSD und ein heißer Abend](https://dmichalski.github.io/moin-
 | Hitze, Kälte, Nebel, Gewitter, Schneedecke, Sturmflut | Temperaturen, Vorhersage, Warnungen; Schneedecke nach zwei Stunden Schnee bei 1 °C oder weniger, weg nach sechs Stunden über 3 °C; Sturmflut auch vom Pegel, ab 1,5 m über dem mittleren Hochwasser |
 | Eisgang: Packeis auf der Elbe, Eis an der Kaimauer | vier Tage Frost ohne einen Wert über 0 °C; weg nach zwei Tagen ohne Frost |
 | Sturmbälle am Signalmast | Sturm- und Orkanwarnungen |
-| Große Schiffe: ein Kreuzfahrtschiff am Terminal, ein Containerschiff in Fahrt | AIS-Meldungen von aisstream.io, nur mit Schlüssel (siehe *Schiffe*) |
+| Große Schiffe: ein Kreuzfahrtschiff am Terminal, ein Containerschiff in Fahrt | AIS-Daten von Open Waters in Echtzeit, wenn eingeschaltet (siehe *Schiffe*) |
 | Besondere Tage | das Datum, deine Kalender, die Müllabfuhr |
 
 Gezeichnet wird immer nur ein besonderer Tag, der wichtigste: Ein stiller Tag
@@ -87,7 +87,7 @@ Was sich in welcher Version geändert hat: [CHANGELOG.md](CHANGELOG.md).
 | Moin Hamburg als Standard-Theme setzen | für alle Benutzer und Geräte; sonst das Theme im Profil wählen |
 
 In den Optionen kommen die Kalender-Stichworte, die besonderen Tage, die
-wegbleiben sollen, der Hamburger Schnack und der Schlüssel für die Schiffe dazu.
+wegbleiben sollen, der Hamburger Schnack und die Schiffe dazu.
 
 Für die Tide zuerst die Integration *PEGELONLINE* hinzufügen, die Home
 Assistant mitbringt, und die Station „HAMBURG ST. PAULI“ wählen. Moin Hamburg
@@ -107,16 +107,19 @@ nennt Regen „Schietwetter“, Nebel „Waschküche“ und einen klaren Tag
 
 ### Schiffe
 
-Mit einem kostenlosen Schlüssel von [aisstream.io](https://aisstream.io) (mit
-GitHub anmelden, dann *Account*) zeigt das Bild ein Kreuzfahrtschiff am
-Terminal und große Containerschiffe in Fahrt, nach den AIS-Meldungen in
-Echtzeit. Den Schlüssel in den Optionen eintragen; Moin Hamburg prüft ihn
-einmal. Danach hält es eine Verbindung zu aisstream.io und sendet nur den
-Schlüssel und einen Ausschnitt um den Hafen, vom Kreuzfahrtterminal Altona bis
-zur HafenCity. aisstream.io gibt keine Garantie: Ist der Dienst weg, bleiben
-die Schiffe eben weg; kommt mehrmals hintereinander nichts an (so sieht ein
-widerrufener Schlüssel aus), meldet es ein Reparaturhinweis. Ohne Schlüssel
-baut Moin Hamburg keine eigenen Verbindungen auf.
+In den Optionen eingeschaltet, zeigt das Bild ein Kreuzfahrtschiff am Terminal
+und große Containerschiffe in Fahrt, nach den AIS-Daten von
+[Open Waters](https://openwaters.io/ais/) in Echtzeit, für private Nutzung
+kostenlos und ohne Schlüssel. Alle fünf Minuten fragt Moin Hamburg nach den
+Schiffen in einem Ausschnitt um den Hafen, vom Kreuzfahrtterminal Altona bis
+zur HafenCity, und sendet sonst nichts. Bild und `sensor.moin_hamburg_skyline`
+nennen dann die Quellen, wie diese es verlangen. Open Waters gibt keine
+Garantie: Ist der Dienst weg, bleiben die Schiffe eben weg, und nach mehreren
+vergeblichen Anfragen hintereinander meldet es ein Reparaturhinweis.
+Ausgeschaltet baut Moin Hamburg keine eigenen Verbindungen auf.
+
+Version 1.0 holte die Schiffe mit Schlüssel von aisstream.io; aisstream.io
+schließt Ende 2026. Ein damals eingetragener Schlüssel schaltet die Schiffe ein.
 
 ### Kalender-Stichworte
 

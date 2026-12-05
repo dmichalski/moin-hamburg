@@ -348,172 +348,137 @@ async def test_diagnostics(hass, fakes, freezer, hass_client, hass_admin_user):
     assert 'Kim' not in text and 'Zahnarzt' not in text and secret not in text and '/moin_hamburg/' not in text
 
 
-async def fake_aisstream(handler):
-    """A websocket server on localhost that stands in for aisstream.io; handler(ws, subscription) talks."""
+async def fake_openwaters(handler):
+    """An HTTP server on localhost that stands in for Open Waters; handler(request) answers /v1/vessels."""
     from aiohttp import web
     from aiohttp.test_utils import TestServer
-
-    async def stream(request):
-        ws = web.WebSocketResponse()
-        await ws.prepare(request)
-        await handler(ws, await ws.receive_json())
-        return ws
     app = web.Application()
-    app.router.add_get('/v0/stream', stream)
+    app.router.add_get('/v1/vessels', handler)
     server = TestServer(app, host='127.0.0.1')
     await server.start_server()
-    return server, f'ws://127.0.0.1:{server.port}/v0/stream'
+    return server, f'http://127.0.0.1:{server.port}/v1/vessels'
 
 
-def ais(mmsi, kind, **body):
-    return {'MessageType': kind, 'MetaData': {'MMSI': mmsi}, 'Message': {kind: {'UserID': mmsi, 'Valid': True, **body}}}
+def vessels(*features):
+    return {'type': 'FeatureCollection', 'features': list(features),
+            'attribution': {'aishub': 'Open Waters AIS (https://openwaters.io/ais/). AISHub (https://www.aishub.net)'}}
 
 
-async def test_ais_feed(hass, monkeypatch, socket_enabled):
-    """The feed subscribes to the harbour window, follows the reports and asks for a new picture when that changes."""
-    import asyncio
+def vessel(mmsi, ship_type, length, sog, name='SHIP'):
+    return {'type': 'Feature', 'properties': {'kind': 'vessel', 'mmsi': mmsi, 'name': name, 'type': ship_type,
+                                              'length': length, 'sog': sog, 'source': 'aishub',
+                                              'seen': dt_util.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')}}
+
+
+async def test_ship_watch(hass, monkeypatch, socket_enabled):
+    """One request for the harbour window, naming the integration; a change of ships asks for a new picture."""
+    from aiohttp import web
     from custom_components.moin_hamburg import ais as ais_module, ships
-    seen = []
+    asked = []
 
-    async def talk(ws, sub):
-        seen.append(sub)
-        await ws.send_json({'MessageType': 'SubscriptionConfirmation', 'Message': {'CompressionEnabled': True}})
-        await ws.send_json(ais(1, 'ShipStaticData', Name='AIDAPRIMA', Type=60, Dimension={'A': 250, 'B': 50, 'C': 16, 'D': 16}))
-        await ws.send_bytes(json.dumps(ais(1, 'PositionReport', Sog=0.1)).encode())   # aisstream.io sends binary frames
-        async for _ in ws:
-            pass
-    server, url = await fake_aisstream(talk)
+    async def answer(request):
+        asked.append((dict(request.query), request.headers.get('User-Agent')))
+        return web.json_response(vessels(vessel(1, 60, 337, 0, 'AIDANOVA'), vessel(2, 31, 30, 4, 'TUG')))
+    server, url = await fake_openwaters(answer)
     monkeypatch.setattr(ships, 'URL', url)
-    changed = asyncio.Event()
+    changes = []
 
     async def on_change():
-        changed.set()
-    feed = ais_module.AisFeed(hass, 'secret-key', on_change)
-    task = hass.async_create_background_task(feed.run(), 'test AIS')
-    await asyncio.wait_for(changed.wait(), 10)
-    assert seen == [ships.subscription('secret-key')]
-    assert feed.shown() == {'cruise'} and feed.connected and feed.messages == 3
-    assert feed.diagnostics()['big_ships'][0]['name'] == 'AIDAPRIMA'
-    task.cancel()
+        changes.append(watch.shown())
+    watch = ais_module.ShipWatch(hass, on_change)
+    watch.version = '1.1.0'
+    await watch.poll()
+    await watch.poll()
+    assert asked[0] == ({'bbox': '53.528,9.915,53.552,10.012'},
+                        'MoinHamburg/1.1.0 (+https://github.com/dmichalski/moin-hamburg)')
+    assert changes == [{'cruise'}]                                       # the second answer changed nothing
+    assert watch.attribution == 'Open Waters AIS (https://openwaters.io/ais/). AISHub (https://www.aishub.net)'
+    d = watch.diagnostics()
+    assert d['shown'] == ['cruise'] and d['failures'] == 0 and [b['name'] for b in d['big_ships']] == ['AIDANOVA']
     await server.close()
 
 
-async def test_ais_key_check(hass, monkeypatch, socket_enabled):
-    """Only a clear answer counts against a key; a service that is merely slow gets the benefit of the doubt."""
-    import asyncio
-    from custom_components.moin_hamburg import ais as ais_module, ships
-    answers = []
-
-    async def talk(ws, sub):
-        answer = answers.pop(0)
-        if answer == 'slow':
-            await asyncio.sleep(1)
-        elif answer != 'close':
-            await ws.send_json(answer)
-    server, url = await fake_aisstream(talk)
-    monkeypatch.setattr(ships, 'URL', url)
-    monkeypatch.setattr(ais_module, 'CHECK_TIMEOUT', .3)
-    for answer, result in (({'MessageType': 'SubscriptionConfirmation', 'Message': {}}, None),
-                           ({'error': 'Api Key Is Not Valid'}, 'ais_invalid_key'),
-                           ('close', 'ais_invalid_key'),          # what aisstream.io does with a wrong key
-                           ('slow', None)):
-        answers.append(answer)
-        assert await ais_module.async_check_key(hass, 'k') == result, answer
-    await server.close()
-    assert await ais_module.async_check_key(hass, 'k') == 'ais_cannot_connect'
-
-
-async def test_ais_feed_that_gets_nothing(hass, monkeypatch, socket_enabled):
-    """A refused key: after several attempts without a report a repair issue; the first report takes it away."""
-    import asyncio
+async def test_ship_watch_without_answers(hass, monkeypatch, socket_enabled):
+    """Five failed requests in a row bring a repair issue; the next good answer takes it away."""
+    from aiohttp import web
     from homeassistant.helpers import issue_registry as ir
     from custom_components.moin_hamburg import ais as ais_module, ships
-    refuse = [True]
+    status = [503]
 
-    async def talk(ws, sub):
-        if not refuse[0]:
-            await ws.send_json(ais(1, 'PositionReport', Sog=3))
-            async for _ in ws:
-                pass
-    server, url = await fake_aisstream(talk)
+    async def answer(request):
+        if status[0] != 200:
+            return web.Response(status=status[0], text='down for maintenance')
+        return web.json_response(vessels())
+    server, url = await fake_openwaters(answer)
     monkeypatch.setattr(ships, 'URL', url)
-    monkeypatch.setattr(ais_module, 'RETRY_FIRST', 0)
-    monkeypatch.setattr(ais_module, 'RETRY_MAX', 0)
 
     async def nothing():
         pass
-    feed = ais_module.AisFeed(hass, 'revoked', nothing)
-    task = hass.async_create_background_task(feed.run(), 'test AIS')
+    watch = ais_module.ShipWatch(hass, nothing)
     registry = ir.async_get(hass)
-    for _ in range(200):
-        await asyncio.sleep(.01)
-        if registry.async_get_issue(DOMAIN, 'ais_failing'):
-            break
-    assert registry.async_get_issue(DOMAIN, 'ais_failing') and feed.failures >= 5 and 'closed' in feed.last_error
-    refuse[0] = False
-    for _ in range(200):
-        await asyncio.sleep(.01)
-        if feed.messages:
-            break
-    assert feed.messages and feed.failures == 0 and not registry.async_get_issue(DOMAIN, 'ais_failing')
-    task.cancel()
+    for _ in range(4):
+        await watch.poll()
+    assert not registry.async_get_issue(DOMAIN, 'ais_failing')
+    await watch.poll()
+    assert registry.async_get_issue(DOMAIN, 'ais_failing') and watch.failures == 5 and '503' in watch.last_error
+    status[0] = 200
+    await watch.poll()
+    assert not registry.async_get_issue(DOMAIN, 'ais_failing') and watch.failures == 0 and watch.last_error is None
     await server.close()
+    await watch.poll()                                                   # nobody there: one more failure, no crash
+    assert watch.failures == 1
 
 
-async def test_ais_key_in_the_options(hass, fakes, freezer, monkeypatch, socket_enabled):
-    """The key is checked once against aisstream.io; a refused key or no answer keeps the form open."""
-    from custom_components.moin_hamburg import ships
-    answers = []
+async def test_ships_option_and_the_key_of_1_0(hass, fakes, freezer, monkeypatch):
+    """The ships are a switch now; an aisstream.io key from 1.0 means it is on, and goes with the next save."""
+    from custom_components.moin_hamburg import ais as ais_module
 
-    async def talk(ws, sub):
-        await ws.send_json(answers.pop(0))
-    server, url = await fake_aisstream(talk)
-    monkeypatch.setattr(ships, 'URL', url)
-    entry = await start(hass, fakes, freezer, '2027-05-01 12:00')
-
-    async def options(**changes):
-        result = await hass.config_entries.options.async_init(entry.entry_id)
-        return await hass.config_entries.options.async_configure(
-            result['flow_id'], {'weather': 'weather.home', 'keywords': {}, **changes})
-    answers.append({'error': 'Api Key Is Not Valid'})
-    assert (await options(ais_key='wrong'))['errors'] == {'ais_key': 'ais_invalid_key'}
-    answers.append({'MessageType': 'SubscriptionConfirmation', 'Message': {'CompressionEnabled': True}})
-    assert (await options(ais_key=' right '))['type'] is FlowResultType.CREATE_ENTRY
-    assert entry.options['ais_key'] == 'right'
-    await server.close()
+    async def no_request(self, _now=None):
+        pass
+    monkeypatch.setattr(ais_module.ShipWatch, 'poll', no_request)
+    entry = await start(hass, fakes, freezer, '2027-05-01 12:00', options={'ais_key': 'from-1.0'})
+    assert entry.runtime_data.ships is not None
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    suggested = {str(k): (k.description or {}).get('suggested_value') for k in result['data_schema'].schema}
+    assert suggested['ships'] is True and 'ais_key' not in suggested
+    result = await hass.config_entries.options.async_configure(
+        result['flow_id'], {'weather': 'weather.home', 'keywords': {}, 'ships': False})
+    assert result['type'] is FlowResultType.CREATE_ENTRY
+    assert entry.options['ships'] is False and 'ais_key' not in entry.options
     await hass.async_block_till_done()
-    assert (await options(ais_key='right'))['type'] is FlowResultType.CREATE_ENTRY   # unchanged: not checked again
-    await hass.async_block_till_done()
-    assert (await options(ais_key='another'))['errors'] == {'ais_key': 'ais_cannot_connect'}
-    assert (await options())['type'] is FlowResultType.CREATE_ENTRY and 'ais_key' not in entry.options
-    await hass.async_block_till_done()
+    assert entry.runtime_data.ships is None
 
 
 async def test_ships_in_the_picture(hass, fakes, freezer, monkeypatch, hass_client, hass_admin_user):
-    """With a key the big ships go into the key; the diagnostics show the feed, never the key."""
+    """With the ships on, they go into the key and the picture credits its sources; the diagnostics show them."""
     from homeassistant.setup import async_setup_component
     from pytest_homeassistant_custom_component.components.diagnostics import get_diagnostics_for_config_entry
     from custom_components.moin_hamburg import ais as ais_module
 
-    async def no_connection(self):
-        self.harbour.feed(ais(7, 'ShipStaticData', Type=71, Dimension={'A': 300, 'B': 66, 'C': 25, 'D': 26}), dt_util.utcnow())
-        self.harbour.feed(ais(7, 'PositionReport', Sog=11), dt_util.utcnow())
-    monkeypatch.setattr(ais_module.AisFeed, 'run', no_connection)
+    async def answer_from_memory(self, _now=None):
+        self.harbour.update(vessels(vessel(7, 71, 366, 11, 'MSC ALESSIA')))
+    monkeypatch.setattr(ais_module.ShipWatch, 'poll', answer_from_memory)
     assert await async_setup_component(hass, 'http', {})
-    entry = await start(hass, fakes, freezer, '2027-05-01 12:00', options={'ais_key': 'secret-key'})
+    entry = await start(hass, fakes, freezer, '2027-05-01 12:00', options={'ships': True})
     await hass.async_block_till_done()
     freezer.tick(dt.timedelta(minutes=1))
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
-    assert hass.states.get(SKYLINE).state == 'day-clear.spring.wind-calm.ship-container'
+    skyline = hass.states.get(SKYLINE)
+    assert skyline.state == 'day-clear.spring.wind-calm.ship-container'
+    credit = 'Open Waters AIS (https://openwaters.io/ais/). AISHub (https://www.aishub.net)'
+    assert skyline.attributes['attribution'] == credit
+    assert hass.states.get('image.moin_hamburg_skyline').attributes['attribution'] == credit
+    assert 'attribution' not in hass.states.get(GREETING).attributes
+    assert entry.runtime_data.ships.version == '1.1.0'
     assert await async_setup_component(hass, 'diagnostics', {})
     client = await fresh_client(hass, hass_client, hass_admin_user)
 
     async def same_client():
         return client
     data = await get_diagnostics_for_config_entry(hass, same_client, entry)
-    assert data['options']['ais_key'] == '**REDACTED**' and 'secret-key' not in str(data)
-    assert data['ais']['shown'] == ['container'] and data['inputs']['ships'] == ['container']
+    assert data['ships']['shown'] == ['container'] and data['inputs']['ships'] == ['container']
+    assert data['options']['ships'] is True
 
 
 async def test_config_and_options_flow(hass, fakes, freezer):

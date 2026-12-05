@@ -65,3 +65,9 @@ class MoinHamburgSensor(MoinHamburgEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return self.entity_description.attributes_fn(self.coordinator.data)
+
+    @property
+    def attribution(self) -> str | None:
+        """With the ships on, the skyline credits the AIS sources, as they ask."""
+        ships = self.coordinator.ships
+        return ships.attribution if ships and self.entity_description.key == 'skyline' else None

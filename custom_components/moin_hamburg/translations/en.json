@@ -42,7 +42,7 @@
           "default_theme": "Make Moin Hamburg the default theme",
           "disabled_days": "Special days to leave out",
           "schnack": "Hamburger Schnack",
-          "ais_key": "aisstream.io API key (ships)"
+          "ships": "Show big ships (AIS)"
         },
         "data_description": {
           "weather": "A weather entity with an hourly forecast, for example Met.no or DWD.",
@@ -53,7 +53,7 @@
           "default_theme": "For all users and devices. Without it, pick “moin-hamburg” or “moin-hamburg-still” in your profile.",
           "disabled_days": "These days are never drawn.",
           "schnack": "With German as the Home Assistant language: “Moin” all day, “Schietwetter” for rain, Low German wishes.",
-          "ais_key": "Optional. A free key from aisstream.io (sign in with GitHub, then Account). With it, Moin Hamburg keeps one connection to aisstream.io and shows cruise ships at the terminal and big container ships under way. Only the key and a window around the harbour are sent."
+          "ships": "Cruise ships at the terminal and big container ships under way, from live AIS data of Open Waters (openwaters.io; free for personal use, no key). Every five minutes Moin Hamburg asks for the ships in a window around the harbour; nothing else is sent."
         },
         "sections": {
           "keywords": {
@@ -75,9 +75,7 @@
       }
     },
     "error": {
-      "not_st_pauli": "This is not the gauge Hamburg St. Pauli. The tide marks only fit that one.",
-      "ais_invalid_key": "aisstream.io did not accept this key.",
-      "ais_cannot_connect": "aisstream.io did not answer. Try again later."
+      "not_st_pauli": "This is not the gauge Hamburg St. Pauli. The tide marks only fit that one."
     }
   },
   "selector": {
@@ -177,8 +175,8 @@
       "description": "The integration writes its themes to `themes/moin-hamburg.yaml` in your configuration folder, but Home Assistant does not load themes from there. Add this to `configuration.yaml` and restart Home Assistant:\n\n```yaml\nfrontend:\n  themes: !include_dir_merge_named themes\n```"
     },
     "ais_failing": {
-      "title": "aisstream.io sends no ships",
-      "description": "Moin Hamburg has tried several times to get AIS reports from aisstream.io and received none. Perhaps the key is no longer valid, or the service is down. Check the key under *Account* on aisstream.io and enter it again in the Moin Hamburg options, or remove it there to do without ships. Moin Hamburg keeps trying; this note disappears with the first report."
+      "title": "Open Waters sends no ships",
+      "description": "Moin Hamburg has asked Open Waters (openwaters.io) for the ships in the harbour several times in a row without an answer. The service may be down, or it has changed. Moin Hamburg keeps asking; this note disappears with the first answer. To do without ships, switch them off in the Moin Hamburg options."
     }
   },
   "exceptions": {

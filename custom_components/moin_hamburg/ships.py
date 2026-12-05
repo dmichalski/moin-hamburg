@@ -1,21 +1,21 @@
-"""Ships in the harbour from AIS (aisstream.io): which big ships the picture shows.
+"""Ships in the harbour from AIS (Open Waters): which big ships the picture shows.
 
-Pure Python, standard library only, no Home Assistant imports. The integration passes every AIS message from the
-harbour window to Harbour.feed(); Harbour.shown() says what to draw: a cruise ship lying at a terminal and a big
-container ship under way. Ships come and go on their own: a ship whose last position is too old no longer counts.
+Pure Python, standard library only, no Home Assistant imports. The integration asks Open Waters every few minutes
+for the vessels in the harbour window (one HTTP request, no key) and passes the answer, a GeoJSON feature
+collection, to Harbour.update(); Harbour.shown() says what to draw: a cruise ship lying at a terminal and a big
+container ship under way. Open Waters merges its sources (AISHub, volunteer receivers, until 2026 aisstream.io), so
+every vessel comes with its name, type, length, speed and the time it was last heard.
 
 The window covers the Elbe from the Altona cruise terminal past the Landungsbruecken and Steinwerder to the
-HafenCity cruise centre. Nothing else is sent to aisstream.io than the API key and this window.
+HafenCity cruise centre. Nothing else is sent than this window and the name of the integration.
 """
 from __future__ import annotations
 
-import dataclasses
 import datetime as dt
 from dataclasses import dataclass
 
-URL = 'wss://stream.aisstream.io/v0/stream'
-WINDOW = [[53.528, 9.915], [53.552, 10.012]]        # south-west and north-east corner, latitude and longitude
-MESSAGE_TYPES = ['PositionReport', 'ShipStaticData']  # class A ships only: big ships, no sailing boats
+URL = 'https://ais.openwaters.io/v1/vessels'
+WINDOW = (53.528, 9.915, 53.552, 10.012)   # south, west, north, east
 KINDS = ('cruise', 'container')
 
 # AIS ship types: 60-69 passenger ships, 70-79 cargo ships. Ferries and barges are short, so length decides.
@@ -24,12 +24,11 @@ CRUISE_LENGTH = 150        # m
 CONTAINER_LENGTH = 250     # m
 MOORED = .5                # knots and less: lying at the terminal
 UNDER_WAY = 2              # knots and more
-# Moored ships report every three minutes, ships under way every few seconds -- but aisstream.io passes on only
-# part of them: a cruise ship at the terminal went seven minutes without a single position. It lies there for half
-# a day and vanishes with its first report under way, so an hour without news still counts.
+# A moored ship reports every three minutes, but the sources pass on only part of it; a cruise ship lies at the
+# terminal for half a day and vanishes with its first report under way, so an hour without news still counts.
+# Ships under way report every few seconds; the window is asked for every five minutes.
 MOORED_FRESH = dt.timedelta(minutes=60)
-UNDER_WAY_FRESH = dt.timedelta(minutes=5)
-FORGET = dt.timedelta(hours=6)  # a ship not heard of for this long goes
+UNDER_WAY_FRESH = dt.timedelta(minutes=10)
 
 
 @dataclass(frozen=True)
@@ -39,48 +38,43 @@ class Vessel:
     ship_type: int | None = None
     length: int | None = None          # m, bow to stern
     speed: float | None = None         # knots over ground
-    seen: dt.datetime | None = None    # last position report
-    heard: dt.datetime | None = None   # last message of any kind
+    seen: dt.datetime | None = None    # last heard of
 
 
-def subscription(key):
-    """The first message on the socket; aisstream.io wants it within three seconds."""
-    return {'APIKey': key, 'BoundingBoxes': [WINDOW], 'FilterMessageTypes': MESSAGE_TYPES}
+def query():
+    """The query parameters for the window."""
+    return {'bbox': ','.join(str(x) for x in WINDOW)}
 
 
 class Harbour:
     def __init__(self):
         self.vessels: dict[int, Vessel] = {}
+        self.attribution = ''
 
-    def feed(self, message, now):
-        """Take one message from aisstream.io; anything that is not a usable report is ignored."""
-        if not isinstance(message, dict):
-            return
-        kind = message.get('MessageType')
-        body = (message.get('Message') or {}).get(kind)
-        if kind not in MESSAGE_TYPES or not isinstance(body, dict):
-            return
-        mmsi = _int(body.get('UserID')) or _int((message.get('MetaData') or {}).get('MMSI'))
-        if not mmsi:
-            return
-        v = self.vessels.get(mmsi) or Vessel(mmsi)
-        if kind == 'PositionReport':
-            if body.get('Valid') is False:
-                return
-            speed = _float(body.get('Sog'))
-            # 102.3 knots means "not available" in AIS
-            v = dataclasses.replace(v, speed=speed if speed is not None and speed < 102.3 else None, seen=now)
-        else:
-            d = body.get('Dimension') or {}
-            length = (_int(d.get('A')) or 0) + (_int(d.get('B')) or 0)
-            v = dataclasses.replace(v, name=str(body.get('Name') or '').strip(), ship_type=_int(body.get('Type')),
-                                    length=length or None)
-        self.vessels[mmsi] = dataclasses.replace(v, heard=now)
-        self.forget(now)
-
-    def forget(self, now):
-        for mmsi in [m for m, v in self.vessels.items() if now - v.heard > FORGET]:
-            del self.vessels[mmsi]
+    def update(self, answer):
+        """Take one answer from Open Waters; it replaces what was known. Anything unusable is left out."""
+        if not isinstance(answer, dict) or not isinstance(answer.get('features'), list):
+            raise ValueError('not a feature collection')
+        vessels, sources = {}, set()
+        for f in answer['features']:
+            p = f.get('properties') if isinstance(f, dict) else None
+            if not isinstance(p, dict) or p.get('kind', 'vessel') != 'vessel':
+                continue
+            mmsi = _int(p.get('mmsi'))
+            if not mmsi:
+                continue
+            speed = _float(p.get('sog'))
+            vessels[mmsi] = Vessel(mmsi, str(p.get('name') or '').strip(), _int(p.get('type')),
+                                   _int(p.get('length')) or None,
+                                   speed if speed is not None and speed < 102.3 else None,  # 102.3: not available
+                                   _time(p.get('seen')))
+            sources.add(p.get('source'))
+        self.vessels = vessels
+        # Credit every source as Open Waters names it: 'station:<id>' and 'udp:<id>' fall under 'station' and 'udp';
+        # a credit that another one already contains ("Open Waters AIS" before "... AISHub") is left out.
+        credits = answer.get('attribution') if isinstance(answer.get('attribution'), dict) else {}
+        used = {str(credits.get(s, credits.get(str(s).split(':')[0], ''))) for s in sources} - {''}
+        self.attribution = ' · '.join(sorted(c for c in used if not any(o != c and o.startswith(c) for o in used)))
 
     def shown(self, now):
         """The big ships to draw, as a frozenset of KINDS."""
@@ -98,7 +92,7 @@ class Harbour:
     def summary(self, now):
         """For the diagnostics: ship names are public AIS data, but only the big ones are listed."""
         big = [v for v in self.vessels.values() if (v.length or 0) >= CRUISE_LENGTH]
-        return {'vessels': len(self.vessels), 'shown': sorted(self.shown(now)),
+        return {'vessels': len(self.vessels), 'shown': sorted(self.shown(now)), 'attribution': self.attribution,
                 'big_ships': [{'name': v.name, 'type': v.ship_type, 'length': v.length, 'speed': v.speed,
                                'seen': v.seen.isoformat() if v.seen else None} for v in big]}
 
@@ -115,3 +109,11 @@ def _float(value):
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _time(value):
+    try:
+        t = dt.datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return t if t.tzinfo else None

@@ -2,7 +2,7 @@
 
 Left out on purpose: the secret behind the image names and the image URLs (anyone with a URL could fetch the
 picture without a login), calendar titles (they may name people; only the special day each one matched is kept),
-the birthday name in the state and the wish, and the aisstream.io key.
+the birthday name in the state and the wish, and an aisstream.io key left from version 1.0.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: MoinHam
         'memory': coordinator.memory.to_dict(),
         'state': None,
         'inputs': None,
-        'ais': coordinator.ais.diagnostics() if coordinator.ais else None,
+        'ships': coordinator.ships.diagnostics() if coordinator.ships else None,
     }
     if coordinator.data is not None:
         out['state'] = async_redact_data(dataclasses.asdict(coordinator.data.state), TO_REDACT)

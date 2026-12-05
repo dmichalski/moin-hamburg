@@ -13,11 +13,12 @@ Only the latest release gets fixes.
 * It has no dependencies beyond Home Assistant. It reads the weather, the sun,
   the warning sensors, calendars and the water level sensor you choose, and
   nothing else.
-* Without an aisstream.io key it makes no network connections. With one, it
-  keeps a single websocket to `stream.aisstream.io` and sends the key and a
-  fixed window around the Hamburg harbour, nothing about your home. Home
-  Assistant stores the key with the integration's options, like any other
-  integration's credentials; the diagnostics leave it out.
+* With the ships off it makes no network connections. With them on, it asks
+  `ais.openwaters.io` every five minutes for the vessels in a fixed window
+  around the Hamburg harbour, naming itself in the User-Agent; nothing about
+  your home is sent, and no key is needed. An aisstream.io key left from
+  version 1.0 stays in the options until they are saved again; the
+  diagnostics leave it out.
 * It writes into the configuration folder:
   * images to `www/moin_hamburg/`
   * the themes to `themes/moin-hamburg.yaml`
