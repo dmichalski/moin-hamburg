@@ -18,7 +18,8 @@ updates:
       actions:
         patterns: ["*"]
 
-  # requirements_test.txt (Home Assistant's test harness) and tools/requirements-showcase.txt (Pillow, hashed).
+  # requirements_test.txt (pytest-homeassistant, Home Assistant's own test package, one version per release) and
+  # tools/requirements-showcase.txt (Pillow, hashed).
   # The integration itself has no requirements.
   - package-ecosystem: pip
     directories: ["/", "/tools"]

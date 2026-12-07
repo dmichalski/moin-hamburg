@@ -202,9 +202,13 @@ the README animation (that part needs Google Chrome and Pillow; `--no-gif`
 leaves it out). Serve `out/` over HTTP to try it, e.g. `python3 -m http.server
 -d out`. A workflow publishes it to GitHub Pages on every push to `main`.
 
-The integration tests need the Home Assistant test harness; they also compare
-the moon phase with Home Assistant's moon sensor for every day from 1990 to
-2060:
+The integration tests need Home Assistant's own test package,
+`pytest-homeassistant`, in the version of the Home Assistant release they test
+against (pinned in `requirements_test.txt`, raised by Dependabot). They also
+compare the moon phase with Home Assistant's moon sensor for every day from 1990
+to 2060, and they fail when Home Assistant reports the integration for using
+something deprecated. Every Thursday a workflow runs them against the newest
+Home Assistant, beta included, and opens an issue if they fail:
 
 ```sh
 uv venv .venv && uv pip install --python .venv/bin/python -r requirements_test.txt

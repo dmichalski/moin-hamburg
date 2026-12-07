@@ -69,10 +69,23 @@ def fakes(hass, tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(request):
-    if 'hass' in request.fixturenames:
-        request.getfixturevalue('enable_custom_integrations')
+def no_deprecated_api(request):
+    """Fail a test when Home Assistant reports that Moin Hamburg uses something deprecated.
+
+    Home Assistant warns several releases before it removes an API ("Detected that custom integration
+    'moin_hamburg' ... This will stop working in Home Assistant 2027.x"); the tests turn that warning into an error,
+    so the weekly run against the newest release and beta notices it long before users do. The hass fixture of
+    pytest-homeassistant enables custom integrations by itself.
+    """
+    if 'hass' not in request.fixturenames:
+        yield
+        return
+    caplog = request.getfixturevalue('caplog')
     yield
+    found = [r.getMessage() for r in caplog.get_records('call')
+             if 'custom integration' in r.getMessage() and 'moin_hamburg' in r.getMessage()
+             and ('deprecated' in r.getMessage() or 'will stop working' in r.getMessage() or 'Detected' in r.getMessage())]
+    assert not found, f'Home Assistant reports deprecated usage: {found}'
 
 
 def hourly(now, conditions, temperature=10, gust=20):

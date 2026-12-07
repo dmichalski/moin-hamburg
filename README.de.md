@@ -208,9 +208,13 @@ die Animation für die README (dafür braucht es Google Chrome und Pillow;
 mit `python3 -m http.server -d out`. Ein Workflow veröffentlicht sie bei jedem
 Push auf `main` auf GitHub Pages.
 
-Die Integrationstests brauchen die Testumgebung von Home Assistant; sie
-vergleichen auch die Mondphase mit dem Mond-Sensor von Home Assistant für
-jeden Tag von 1990 bis 2060:
+Die Integrationstests brauchen das Testpaket von Home Assistant,
+`pytest-homeassistant`, in der Version des Home-Assistant-Releases, gegen das
+sie testen (fest in `requirements_test.txt`, Dependabot hebt es an). Sie
+vergleichen auch die Mondphase mit dem Mond-Sensor von Home Assistant für jeden
+Tag von 1990 bis 2060 und schlagen fehl, wenn Home Assistant der Integration
+etwas Veraltetes vorhält. Jeden Donnerstag laufen sie gegen das neueste Home
+Assistant, Beta eingeschlossen, und legen bei einem Fehler ein Issue an:
 
 ```sh
 uv venv .venv && uv pip install --python .venv/bin/python -r requirements_test.txt

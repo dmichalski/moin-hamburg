@@ -10,7 +10,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from conftest import hourly
 from custom_components.moin_hamburg import files
@@ -293,7 +293,7 @@ async def test_only_the_st_pauli_gauge(hass, fakes, freezer):
 
 async def fresh_client(hass, hass_client, user):
     """A client with a token from after the clock was moved; the fixture's own has expired by then."""
-    from pytest_homeassistant_custom_component.common import CLIENT_ID
+    from pytest_homeassistant.common import CLIENT_ID
     refresh = await hass.auth.async_create_refresh_token(user, CLIENT_ID)
     return await hass_client(hass.auth.async_create_access_token(refresh))
 
@@ -325,7 +325,7 @@ def image_file(hass, url):
 
 async def test_diagnostics(hass, fakes, freezer, hass_client, hass_admin_user):
     """Enough to understand a bug report; no names, no secret, no image URLs."""
-    from pytest_homeassistant_custom_component.components.diagnostics import get_diagnostics_for_config_entry
+    from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
     from homeassistant.setup import async_setup_component
     assert await async_setup_component(hass, 'http', {})
     fakes.calendars['calendar.events'] = [(local('2026-12-24 00:00'), local('2026-12-25 00:00'), 'Geburtstag Kim'),
@@ -452,7 +452,7 @@ async def test_ships_option_and_the_key_of_1_0(hass, fakes, freezer, monkeypatch
 async def test_ships_in_the_picture(hass, fakes, freezer, monkeypatch, hass_client, hass_admin_user):
     """With the ships on, they go into the key and the picture credits its sources; the diagnostics show them."""
     from homeassistant.setup import async_setup_component
-    from pytest_homeassistant_custom_component.components.diagnostics import get_diagnostics_for_config_entry
+    from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
     from custom_components.moin_hamburg import ais as ais_module
 
     async def answer_from_memory(self, _now=None):

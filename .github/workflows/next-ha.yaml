@@ -1,0 +1,60 @@
+name: Next Home Assistant
+
+# The integration tests against the newest Home Assistant there is, beta included: a beta comes out on the last
+# Wednesday of the month, the release a week later. The pinned version in requirements_test.txt follows the releases
+# through Dependabot; this run looks ahead. If it fails, it opens an issue (or adds to the open one) and mentions the
+# owner, who only follows mentions. The tests also fail when Home Assistant reports the integration for using
+# something deprecated (tests/conftest.py), which it does several releases before the API goes.
+
+on:
+  schedule:
+    - cron: "17 5 * * 4"   # Thursdays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Integration in the newest Home Assistant
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.newest.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      # The newest upload of pytest-homeassistant, beta or not; it pins the matching homeassistant. Pinning it
+      # exactly keeps pip from taking pre-releases of anything else.
+      - id: newest
+        run: |
+          version=$(curl -sf https://pypi.org/pypi/pytest-homeassistant/json | python3 -c '
+          import json, sys
+          releases = json.load(sys.stdin)["releases"]
+          print(max((v for v in releases if releases[v]), key=lambda v: max(f["upload_time"] for f in releases[v])))')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Home Assistant $version" >> "$GITHUB_STEP_SUMMARY"
+      - run: pip install "pytest-homeassistant==${{ steps.newest.outputs.version }}"
+      - run: python -m pytest
+
+  report:
+    name: Report to the owner
+    needs: test
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - run: |
+          title="Tests fail with Home Assistant $VERSION"
+          body="@dmichalski The integration tests fail with Home Assistant $VERSION: $RUN"
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.test.outputs.version }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
