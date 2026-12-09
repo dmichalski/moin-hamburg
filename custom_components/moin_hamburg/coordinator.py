@@ -12,7 +12,6 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfSpeed, U
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import (
     async_track_state_change_event,
@@ -25,7 +24,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import SpeedConverter, TemperatureConverter
 
-from . import state
+from . import issues, state
 from .ais import INTERVAL as SHIP_INTERVAL
 from .ais import ShipWatch
 from .const import (
@@ -88,7 +87,7 @@ class MoinHamburgCoordinator(DataUpdateCoordinator[Snapshot]):
         self.animated = True
         self.last_inputs: state.Inputs | None = None   # for the diagnostics
         ships_on = entry.options.get(CONF_SHIPS, bool(entry.options.get(CONF_AIS_KEY)))  # a 1.0 key means ships on
-        self.ships = ShipWatch(hass, self.async_request_refresh) if ships_on else None
+        self.ships = ShipWatch(hass, self.async_request_refresh, entry.entry_id) if ships_on else None
 
     @property
     def options(self) -> dict[str, Any]:
@@ -281,10 +280,9 @@ class MoinHamburgCoordinator(DataUpdateCoordinator[Snapshot]):
             LOGGER.warning('Themes not reloaded: %s', err)
             return
         if THEME in self.hass.data.get(FRONTEND_THEMES, {}):
-            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_THEMES_NOT_LOADED)
+            issues.async_clear(self.hass, ISSUE_THEMES_NOT_LOADED)
         else:
-            ir.async_create_issue(self.hass, DOMAIN, ISSUE_THEMES_NOT_LOADED, is_fixable=False,
-                                  severity=ir.IssueSeverity.WARNING, translation_key=ISSUE_THEMES_NOT_LOADED)
+            issues.async_raise(self.hass, ISSUE_THEMES_NOT_LOADED, self.config_entry.entry_id)
 
     async def async_set_default_theme(self) -> None:
         """Make moin-hamburg the default theme, light and dark, unless it already is."""

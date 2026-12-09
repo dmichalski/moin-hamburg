@@ -173,9 +173,24 @@ async def test_hamburger_schnack(hass, fakes, freezer):
 
 
 async def test_themes_not_loaded(hass, fakes, freezer):
+    """The repair issue leads to the integration: it is linked to the config entry and goes with it."""
+    fakes.themes_loaded = False
+    entry = await start(hass, fakes, freezer, '2026-11-10 12:00')
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, 'themes_not_loaded')
+    assert issue is not None and issue.config_entry_id == entry.entry_id
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, 'themes_not_loaded') is None
+
+
+async def test_issues_before_2026_11(hass, fakes, freezer, monkeypatch):
+    """Home Assistant 2026.9 and 2026.10 cannot link an issue to an entry: it is raised without the link."""
+    from custom_components.moin_hamburg import issues
+    monkeypatch.setattr(issues, 'LINKS_ENTRIES', False)
     fakes.themes_loaded = False
     await start(hass, fakes, freezer, '2026-11-10 12:00')
-    assert ir.async_get(hass).async_get_issue(DOMAIN, 'themes_not_loaded') is not None
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, 'themes_not_loaded')
+    assert issue is not None and issue.config_entry_id is None
 
 
 async def test_default_theme(hass, fakes, freezer):
@@ -414,13 +429,16 @@ async def test_ship_watch_without_answers(hass, monkeypatch, socket_enabled):
 
     async def nothing():
         pass
-    watch = ais_module.ShipWatch(hass, nothing)
+    entry = MockConfigEntry(domain=DOMAIN, title='Moin Hamburg', data={}, options={})
+    entry.add_to_hass(hass)
+    watch = ais_module.ShipWatch(hass, nothing, entry.entry_id)
     registry = ir.async_get(hass)
     for _ in range(4):
         await watch.poll()
     assert not registry.async_get_issue(DOMAIN, 'ais_failing')
     await watch.poll()
     assert registry.async_get_issue(DOMAIN, 'ais_failing') and watch.failures == 5 and '503' in watch.last_error
+    assert registry.async_get_issue(DOMAIN, 'ais_failing').config_entry_id == entry.entry_id
     status[0] = 200
     await watch.poll()
     assert not registry.async_get_issue(DOMAIN, 'ais_failing') and watch.failures == 0 and watch.last_error is None
@@ -470,7 +488,8 @@ async def test_ships_in_the_picture(hass, fakes, freezer, monkeypatch, hass_clie
     assert skyline.attributes['attribution'] == credit
     assert hass.states.get('image.moin_hamburg_skyline').attributes['attribution'] == credit
     assert 'attribution' not in hass.states.get(GREETING).attributes
-    assert entry.runtime_data.ships.version == '1.1.0'
+    manifest = pathlib.Path(__file__).resolve().parent.parent / 'custom_components' / DOMAIN / 'manifest.json'
+    assert entry.runtime_data.ships.version == json.loads(manifest.read_text())['version']
     assert await async_setup_component(hass, 'diagnostics', {})
     client = await fresh_client(hass, hass_client, hass_admin_user)
 

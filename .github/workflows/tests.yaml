@@ -23,6 +23,7 @@ jobs:
       - run: python3 tests/test_golden.py
       - run: python3 tests/test_state.py
       - run: python3 tests/test_ships.py
+      - run: python3 tests/test_theme.py
       - run: python3 tests/test_showcase.py
 
   homeassistant:

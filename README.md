@@ -188,6 +188,7 @@ These tests run without anything installed:
 python3 tests/test_golden.py                 # every case, byte for byte
 python3 tests/test_state.py                  # state logic
 python3 tests/test_ships.py                  # which AIS reports count
+python3 tests/test_theme.py                  # contrast of the themes in every scene
 python3 tests/test_showcase.py               # showcase examples, page, READMEs
 python3 tools/gallery.py out/                # all cases as SVG + out/index.html
 python3 tools/gallery.py out/ night-cloudy.autumn.wind-calm.event-dom

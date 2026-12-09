@@ -16,12 +16,11 @@ from collections.abc import Awaitable, Callable
 
 import aiohttp
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
-from . import ships
-from .const import DOMAIN, ISSUE_AIS_FAILING, LOGGER
+from . import issues, ships
+from .const import ISSUE_AIS_FAILING, LOGGER
 
 INTERVAL = dt.timedelta(minutes=5)
 TIMEOUT = 30                # seconds for one request
@@ -30,8 +29,9 @@ HOMEPAGE = 'https://github.com/dmichalski/moin-hamburg'
 
 
 class ShipWatch:
-    def __init__(self, hass: HomeAssistant, on_change: Callable[[], Awaitable[None]]) -> None:
-        self.hass, self.on_change = hass, on_change
+    def __init__(self, hass: HomeAssistant, on_change: Callable[[], Awaitable[None]],
+                 entry_id: str | None = None) -> None:
+        self.hass, self.on_change, self.entry_id = hass, on_change, entry_id
         self.version = '?'                     # set from the manifest once the integration is loaded
         self.harbour = ships.Harbour()
         self.failures = 0                      # requests in a row that failed
@@ -64,13 +64,12 @@ class ShipWatch:
             self.last_error = str(err) or type(err).__name__
             LOGGER.debug('Open Waters did not answer: %s', self.last_error)
             if self.failures == FAILURES_FOR_ISSUE:
-                ir.async_create_issue(self.hass, DOMAIN, ISSUE_AIS_FAILING, is_fixable=False,
-                                      severity=ir.IssueSeverity.WARNING, translation_key=ISSUE_AIS_FAILING)
+                issues.async_raise(self.hass, ISSUE_AIS_FAILING, self.entry_id)
             return
         self.last_answer, self.last_error = dt_util.utcnow(), None
         if self.failures:
             self.failures = 0
-            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_AIS_FAILING)
+            issues.async_clear(self.hass, ISSUE_AIS_FAILING)
         shown = self.shown()
         if shown != self._shown:
             self._shown = shown

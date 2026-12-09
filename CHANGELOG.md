@@ -5,6 +5,17 @@ What changed for you in each release. The Marketplace shows the same text when i
 From 1.0 on, the version numbers follow [Semantic Versioning](https://semver.org/): the options, the entity IDs
 and the parts of the state key stay as they are until 2.0.
 
+## 1.2.0 – 2026-12-09
+
+**Readable buttons.** Since Home Assistant 2026.12, buttons and switches follow a theme's primary colour. The
+Moin Hamburg accents are light, so the white text on filled buttons fell to 2.9:1 in some scenes. The themes now
+write dark text on accent colours, the dark tone of the scene: at least 4.5:1 everywhere, as a new test checks
+for all twelve scenes. Older parts of the frontend that put text on the accent colour get the same.
+
+**Repairs lead to the integration.** From Home Assistant 2026.11 on, the notes "themes are not loaded" and "Open
+Waters sends no ships" are linked to Moin Hamburg: they open the integration, hide while it is disabled and go
+when it is removed. On 2026.9 and 2026.10 they appear as before.
+
 ## 1.1.0 – 2026-12-05
 
 **Ships from Open Waters.** aisstream.io closes at the end of 2026 and no longer gives out keys. The ships now come

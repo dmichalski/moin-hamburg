@@ -109,6 +109,10 @@ def theme_yaml(scene, image_url, still_image_url, names, header=''):
             'ha-card-border-radius': '18px', 'ha-card-box-shadow': 'none', 'primary-text-color': '#f4f6f8',
             'secondary-text-color': 'rgba(244, 246, 248, 0.74)', 'divider-color': 'rgba(255, 255, 255, 0.12)',
             'primary-color': accent, 'accent-color': accent, 'state-icon-color': accent,
+            # The accents are light, so text on them is dark: Home Assistant 2026.12 fills buttons with a tone of the
+            # primary colour and writes on it in ha-color-on-primary-loud, white by default (2.9:1 here); older
+            # parts of the frontend use text-primary-color and text-accent-color. tests/test_theme.py checks 4.5:1.
+            'text-primary-color': ground, 'text-accent-color': ground, 'ha-color-on-primary-loud': ground,
             'weather-icon-sun-color': '#ffd262', 'weather-icon-moon-color': '#f3efd9',
             'weather-icon-cloud-front-color': '#e8eef5', 'weather-icon-cloud-back-color': '#9fb0c2', 'weather-icon-rain-color': accent,
         }
