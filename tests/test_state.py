@@ -183,6 +183,35 @@ def test_ships_in_the_key():
     assert 'ship' not in run('2027-05-01 12:00')[0].key
 
 
+def test_clock_changes_count_real_time():
+    """Hold times and clocks run in real time across both clock changes (Python subtracts wall clocks)."""
+    storm = ['Amtliche WARNUNG vor STURMBÖEN']
+    _, m = run('2027-03-28 01:50', warnings=storm)                     # 01:50 CET, the clocks go forward at 02:00
+    s, m = run('2027-03-28 03:05', memory=m)                           # 15 minutes later, 03:05 CEST
+    assert s.warning == 'storm-gusts' and m.updated == at('2027-03-28 03:05')
+    _, m = run('2027-03-28 01:45', condition='snowy', temperature=0)
+    _, m = run('2027-03-28 03:00', condition='snowy', temperature=0, memory=m)
+    assert m.snowing_since == at('2027-03-28 01:45')                   # no gap: the snow clock runs on
+    _, m = run(at('2027-10-31 02:40'), warnings=storm)                 # 02:40 CEST, the first time
+    s, m = run(at('2027-10-31 02:20').replace(fold=1), memory=m)       # 02:20 CET, 40 minutes later
+    assert s.warning == 'none'
+
+
+def test_wind_by_each_moment():
+    """A calm gust now does not hide a storm in a forecast hour that only has a mean wind."""
+    now = at('2027-01-12 12:00')
+    hours = tuple(Hour(now + dt.timedelta(hours=i + 1), 'cloudy', 5, None, 68) for i in range(12))
+    s, _ = run(now, condition='cloudy', gust=20, hours=hours)
+    assert s.wind == 'storm' and s.gust == 68
+    hours = tuple(Hour(now + dt.timedelta(hours=i + 1), 'cloudy', 5, 30, 68) for i in range(12))
+    assert run(now, condition='cloudy', gust=20, hours=hours)[0].wind == 'calm'   # a gust beats the mean wind
+
+
+def test_ice_clocks_need_temperatures():
+    _, m = hourly_temperatures('2027-01-12 00:00', [-3] * 24 + [None] * 72 + [-3] * 2)
+    assert not m.ice_drift and m.freezing_since == at('2027-01-16 00:00')   # frost counts from its return
+
+
 # -- warnings ------------------------------------------------------------------------------------------
 
 def test_warning_kinds():

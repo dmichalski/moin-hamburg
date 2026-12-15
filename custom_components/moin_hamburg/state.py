@@ -277,13 +277,18 @@ def update(inputs, memory=Memory(), settings=Settings()):
     e = inputs.sun_elevation
     tod = 'day' if e > 6 else 'dusk' if e > -6 else 'night'
 
-    gusts = _known([w.gust] + [h.gust for h in hours[:3]])
-    if gusts:
-        gust = round(max(gusts))
-        wind = 'storm' if gust >= GUSTS_STORM else 'windy' if gust >= GUSTS_WINDY else 'calm'
-    else:
-        gust = round(max(_known([w.wind] + [h.wind for h in hours[:3]]), default=0))
-        wind = 'storm' if gust >= MEAN_STORM else 'windy' if gust >= MEAN_WINDY else 'calm'
+    # Every moment by its gust, or by its mean wind where the weather service gives no gust: a forecast hour
+    # with only a mean wind must not be drowned by a calm gust now.
+    levels, strongest = [0], [0]
+    for g, mean in [(w.gust, w.wind)] + [(h.gust, h.wind) for h in hours[:3]]:
+        if g is not None:
+            levels.append(2 if g >= GUSTS_STORM else 1 if g >= GUSTS_WINDY else 0)
+            strongest.append(g)
+        elif mean is not None:
+            levels.append(2 if mean >= MEAN_STORM else 1 if mean >= MEAN_WINDY else 0)
+            strongest.append(mean)
+    gust = round(max(strongest))
+    wind = ('calm', 'windy', 'storm')[max(levels)]
     direction = 'east' if w.bearing is not None and w.bearing % 360 <= 180 else 'west'
 
     temps = _known([w.temperature] + [h.temperature for h in hours[:3]])
@@ -338,12 +343,18 @@ def update(inputs, memory=Memory(), settings=Settings()):
     return state, memory
 
 
+def _age(now, then):
+    """Time passed since then, in real time. Two datetimes with the same tzinfo subtract by the wall clock in Python,
+    so across a clock change 01:45 to 03:00 would be 75 minutes instead of 15; UTC has no clock changes."""
+    return now.astimezone(dt.timezone.utc) - then.astimezone(dt.timezone.utc)
+
+
 def _known(values):
     return [v for v in values if v is not None]
 
 
 def _remember_snow(m, now, w):
-    if m.updated is None or not dt.timedelta(0) <= now - m.updated <= GAP:
+    if m.updated is None or not dt.timedelta(0) <= _age(now, m.updated) <= GAP:
         m = dataclasses.replace(m, snowing_since=None, falling_since=None, mild_since=None, freezing_since=None,
                                 thawing_since=None)
     m = dataclasses.replace(m, updated=now)
@@ -354,11 +365,11 @@ def _remember_snow(m, now, w):
     m = dataclasses.replace(m, snowing_since=(m.snowing_since or now) if snowing else None,
                             falling_since=(m.falling_since or now) if falling else None,
                             mild_since=(m.mild_since or now) if mild else None)
-    if m.snowing_since and now - m.snowing_since >= SNOW_COVER_ON[1]:
+    if m.snowing_since and _age(now, m.snowing_since) >= SNOW_COVER_ON[1]:
         m = dataclasses.replace(m, snow_cover=True)
-    if m.mild_since and now - m.mild_since >= SNOW_COVER_OFF[1]:
+    if m.mild_since and _age(now, m.mild_since) >= SNOW_COVER_OFF[1]:
         m = dataclasses.replace(m, snow_cover=False)
-    if m.falling_since and now - m.falling_since >= FIRST_SNOW and now.month in FIRST_SNOW_MONTHS:
+    if m.falling_since and _age(now, m.falling_since) >= FIRST_SNOW and now.month in FIRST_SNOW_MONTHS:
         winter = dt.date(now.year if now.month >= 8 else now.year - 1, 8, 1)
         if m.first_snow is None or m.first_snow < winter:
             m = dataclasses.replace(m, first_snow=now.date())
@@ -375,7 +386,7 @@ def tide_step(level, last=None):
 
 def _remember_water(m, now, level):
     if level is None:
-        if m.water_seen and dt.timedelta(0) <= now - m.water_seen < WATER_HOLD:
+        if m.water_seen and dt.timedelta(0) <= _age(now, m.water_seen) < WATER_HOLD:
             return m
         return dataclasses.replace(m, tide=None, surge=False, water_seen=None)
     surge = level >= STORM_SURGE or (m.surge and level >= STORM_SURGE_END)
@@ -384,14 +395,14 @@ def _remember_water(m, now, level):
 
 def _remember_ice(m, now, w):
     t = w.temperature
-    if t is None:
-        return m
+    if t is None:  # nobody knows whether it froze meanwhile: both clocks start again
+        return dataclasses.replace(m, freezing_since=None, thawing_since=None)
     freezing = t <= ICE_DRIFT_ON[0]
     m = dataclasses.replace(m, freezing_since=(m.freezing_since or now) if freezing else None,
                             thawing_since=None if freezing else (m.thawing_since or now))
-    if m.freezing_since and now - m.freezing_since >= ICE_DRIFT_ON[1]:
+    if m.freezing_since and _age(now, m.freezing_since) >= ICE_DRIFT_ON[1]:
         m = dataclasses.replace(m, ice_drift=True)
-    if m.thawing_since and now - m.thawing_since >= ICE_DRIFT_OFF:
+    if m.thawing_since and _age(now, m.thawing_since) >= ICE_DRIFT_OFF:
         m = dataclasses.replace(m, ice_drift=False)
     return m
 
@@ -405,7 +416,7 @@ def warning_kind(headlines):
 def _remember_warning(m, now, raw):
     if raw != 'none':
         return dataclasses.replace(m, warning=raw, warning_seen=now)
-    if m.warning != 'none' and m.warning_seen and now - m.warning_seen < WARNING_HOLD:
+    if m.warning != 'none' and m.warning_seen and dt.timedelta(0) <= _age(now, m.warning_seen) < WARNING_HOLD:
         return m
     return dataclasses.replace(m, warning='none', warning_seen=None)
 

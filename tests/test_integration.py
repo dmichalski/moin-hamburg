@@ -500,6 +500,59 @@ async def test_ships_in_the_picture(hass, fakes, freezer, monkeypatch, hass_clie
     assert data['options']['ships'] is True
 
 
+async def test_calendar_window_in_the_repeated_hour(hass, fakes, freezer):
+    """At 02:15 the second time in the autumn night the calendar window still runs forwards."""
+    fakes.calendars['calendar.events'] = [(local('2026-10-25 00:00'), local('2026-10-26 00:00'), 'Geburtstag Kim')]
+    await start(hass, fakes, freezer, '2026-10-25 01:00')
+    freezer.move_to(dt.datetime(2026, 10, 25, 1, 15, 10, tzinfo=dt.timezone.utc))   # 02:15:10 CET, after the change
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    freezer.tick(dt.timedelta(seconds=15))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert all(b.astimezone(dt.timezone.utc) > a.astimezone(dt.timezone.utc) for a, b in fakes.windows)
+    assert hass.states.get(SPECIAL_DAY).state == 'birthday'
+
+
+async def test_animation_switch_survives_a_quick_reload(hass, fakes, freezer):
+    """The memory is written on unload; the delayed save would otherwise be lost."""
+    entry = await start(hass, fakes, freezer, '2026-12-10 12:00')
+    await hass.services.async_call('switch', 'turn_off', {'entity_id': ANIMATED}, blocking=True)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(ANIMATED).state == 'off'
+
+
+async def test_ship_watch_after_a_failure(hass, monkeypatch, socket_enabled):
+    """A ship that aged out of the picture while the service failed comes back with the next good answer."""
+    from aiohttp import web
+    from custom_components.moin_hamburg import ais as ais_module, ships
+    status = [200]
+
+    async def answer(request):
+        if status[0] != 200:
+            return web.Response(status=503)
+        return web.json_response(vessels(vessel(1, 60, 337, 0)))
+    server, url = await fake_openwaters(answer)
+    monkeypatch.setattr(ships, 'URL', url)
+    changes = []
+
+    async def on_change():
+        changes.append(watch.shown())
+    watch = ais_module.ShipWatch(hass, on_change)
+    await watch.poll()
+    watch.harbour.vessels.clear()                                        # the ship aged out meanwhile
+    status[0] = 503
+    await watch.poll()
+    status[0] = 200
+    await watch.poll()
+    assert changes == [{'cruise'}, {'cruise'}]
+    watch.stopped = True
+    await watch.poll()                                                   # after unload: nothing happens
+    assert len(changes) == 2
+    await server.close()
+
+
 async def test_config_and_options_flow(hass, fakes, freezer):
     await hass.config.async_set_time_zone(TZ)
     freezer.move_to(local('2026-12-10 12:00'))

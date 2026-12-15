@@ -127,6 +127,8 @@ class MoinHamburgCoordinator(DataUpdateCoordinator[Snapshot]):
         def stop() -> None:
             for unsubscribe in stops:
                 unsubscribe()
+            if self.ships:
+                self.ships.stopped = True
         return stop
 
     async def async_set_animated(self, animated: bool) -> None:
@@ -136,7 +138,10 @@ class MoinHamburgCoordinator(DataUpdateCoordinator[Snapshot]):
 
     async def _async_update_data(self) -> Snapshot:
         now = dt_util.now()
-        titles = await self._calendar_titles(self.options.get(CONF_EVENT_CALENDARS, []), now, now + dt.timedelta(minutes=1))
+        # The minute after now, reckoned in UTC: in the repeated hour of a clock change (fold=1) a plain addition would
+        # land before now, and the calendars would refuse the window.
+        soon = dt_util.as_local(dt_util.as_utc(now) + dt.timedelta(minutes=1))
+        titles = await self._calendar_titles(self.options.get(CONF_EVENT_CALENDARS, []), now, soon)
         day = dt_util.start_of_local_day(now)
         bin_day = bool(await self._calendar_titles(self.options.get(CONF_BIN_CALENDARS, []), day, day + dt.timedelta(days=1)))
         inputs = state.Inputs(now, self._sun_elevation(), await self._weather(now), tuple(self._warnings()),
@@ -153,6 +158,11 @@ class MoinHamburgCoordinator(DataUpdateCoordinator[Snapshot]):
         if written.theme_changed:
             await self._reload_themes()
         return Snapshot(result, written.image, written.still)
+
+    async def async_flush(self) -> None:
+        """Write the memory now, on unload: a pending delayed save would otherwise be lost or, after the entry was
+        removed, write the file (with the image secret) back."""
+        await self.store.async_save(self._stored())
 
     def _save(self, urgent: bool) -> None:
         # The snow clocks need the time of the last update only across short restarts: hourly is enough.

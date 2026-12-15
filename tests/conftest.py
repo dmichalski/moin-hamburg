@@ -23,6 +23,7 @@ class Fakes:
     themes_loaded: bool = True                          # does the user's configuration load themes/?
     reloads: int = 0
     default_theme: list = field(default_factory=list)   # set_theme calls
+    windows: list = field(default_factory=list)         # (start, end) of every calendar request
 
 
 @pytest.fixture
@@ -41,6 +42,10 @@ def fakes(hass, tmp_path):
 
     async def get_events(call):
         start, end = call.data['start_date_time'], call.data['end_date_time']
+        f.windows.append((start, end))
+        if end.astimezone(dt.timezone.utc) <= start.astimezone(dt.timezone.utc):   # as Home Assistant's calendar
+            from homeassistant.exceptions import HomeAssistantError
+            raise HomeAssistantError('Expected end time to be after start time')
         out = {}
         for e in ids(call):
             if e not in f.calendars:

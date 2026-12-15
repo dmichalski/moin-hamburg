@@ -5,6 +5,22 @@ What changed for you in each release. The Marketplace shows the same text when i
 From 1.0 on, the version numbers follow [Semantic Versioning](https://semver.org/): the options, the entity IDs
 and the parts of the state key stay as they are until 2.0.
 
+## 1.2.1 – 2026-12-15
+
+Fixes from a full review of the code:
+
+* **Clock changes.** Hold times and clocks now count real time: across the change to summer time a storm warning
+  ended early and the snow and ice clocks started again, and in autumn a warning could stay for 90 instead of 30
+  minutes. In the repeated hour of the autumn night the calendars were asked for a window running backwards, so for
+  an hour no calendar day showed.
+* **Wind.** Every moment counts by its own gust, or by its mean wind where the weather service gives no gust: a calm
+  gust now no longer hides a storm forecast with mean wind only.
+* **Ice drift** no longer starts from frost readings days apart when the temperature was missing in between.
+* **Ships.** Odd values from Open Waters (negative or missing speeds, sources that are not text) no longer upset the
+  request or the picture, and a ship that left the picture during an outage comes back with the next good answer.
+* **Saved state.** The memory and the animation switch are written when the integration unloads, so a quick reload
+  keeps them; gust and wind direction no longer fill the history database.
+
 ## 1.2.0 – 2026-12-09
 
 **Readable buttons.** Since Home Assistant 2026.12, buttons and switches follow a theme's primary colour. The

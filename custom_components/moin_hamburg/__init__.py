@@ -44,7 +44,10 @@ async def _options_updated(hass: HomeAssistant, entry: MoinHamburgConfigEntry) -
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: MoinHamburgConfigEntry) -> bool:
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    await entry.runtime_data.async_flush()
+    return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: MoinHamburgConfigEntry) -> None:

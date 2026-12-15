@@ -37,6 +37,7 @@ class ShipWatch:
         self.failures = 0                      # requests in a row that failed
         self.last_answer: dt.datetime | None = None
         self.last_error: str | None = None
+        self.stopped = False                   # the entry was unloaded: a poll still running drops its answer
         self._shown: frozenset = frozenset()
 
     @property
@@ -58,8 +59,15 @@ class ShipWatch:
                     ships.URL, params=ships.query(), headers={'User-Agent': self.user_agent})
                 response.raise_for_status()
                 answer = await response.json(content_type=None)
+            if self.stopped:
+                return
             self.harbour.update(answer)
-        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+        except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, KeyError, AttributeError) as err:
+            if self.stopped:
+                return
+            # Ships seen before the failure age meanwhile and the picture drops them; what it shows now is what
+            # the next good answer is compared with.
+            self._shown = self.shown()
             self.failures += 1
             self.last_error = str(err) or type(err).__name__
             LOGGER.debug('Open Waters did not answer: %s', self.last_error)

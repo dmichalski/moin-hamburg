@@ -63,6 +63,15 @@ def test_unusable_vessels_and_answers():
     assert len(h.vessels) == 6                                            # a bad answer keeps what was known
 
 
+def test_odd_values_from_the_service():
+    h = harbour(vessel(1, 60, 300, False), vessel(2, 60, 300, -3), vessel(3, True, 300, 0),
+                vessel(4, 60, 300, 0, source=['aishub']), vessel(5, 60, 300, 0, source={'x': 1}))
+    assert h.vessels[1].speed is None and h.vessels[2].speed is None and h.vessels[3].ship_type is None
+    assert h.shown(NOON) == {'cruise'} and h.attribution == CREDITS['aishub']   # list and dict sources are left out
+    h.update({'features': [vessel(6, 60, 300, 0)], 'attribution': {'aishub': None}})
+    assert h.attribution == ''
+
+
 def test_a_new_answer_replaces_the_old():
     h = harbour(vessel(1, 60, 300, 0))
     h.update({'features': [], 'attribution': CREDITS})

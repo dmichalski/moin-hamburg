@@ -66,14 +66,15 @@ class Harbour:
             speed = _float(p.get('sog'))
             vessels[mmsi] = Vessel(mmsi, str(p.get('name') or '').strip(), _int(p.get('type')),
                                    _int(p.get('length')) or None,
-                                   speed if speed is not None and speed < 102.3 else None,  # 102.3: not available
+                                   speed if speed is not None and 0 <= speed < 102.3 else None,  # 102.3: not available
                                    _time(p.get('seen')))
-            sources.add(p.get('source'))
+            if isinstance(p.get('source'), str):
+                sources.add(p['source'])
         self.vessels = vessels
         # Credit every source as Open Waters names it: 'station:<id>' and 'udp:<id>' fall under 'station' and 'udp';
         # a credit that another one already contains ("Open Waters AIS" before "... AISHub") is left out.
         credits = answer.get('attribution') if isinstance(answer.get('attribution'), dict) else {}
-        used = {str(credits.get(s, credits.get(str(s).split(':')[0], ''))) for s in sources} - {''}
+        used = {c for c in (credits.get(s, credits.get(s.split(':')[0])) for s in sources) if isinstance(c, str) and c}
         self.attribution = ' · '.join(sorted(c for c in used if not any(o != c and o.startswith(c) for o in used)))
 
     def shown(self, now):
@@ -98,6 +99,8 @@ class Harbour:
 
 
 def _int(value):
+    if isinstance(value, bool):
+        return None
     try:
         return int(value)
     except (TypeError, ValueError):
@@ -105,6 +108,8 @@ def _int(value):
 
 
 def _float(value):
+    if isinstance(value, bool):
+        return None
     try:
         return float(value)
     except (TypeError, ValueError):

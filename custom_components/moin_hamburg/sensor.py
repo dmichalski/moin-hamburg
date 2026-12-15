@@ -52,7 +52,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MoinHamburgConfigEntry,
 class MoinHamburgSensor(MoinHamburgEntity, SensorEntity):
     platform_domain = 'sensor'
     entity_description: MoinHamburgSensorDescription
-    _unrecorded_attributes = frozenset({'image', 'still_image'})
+    # The image URLs change with every picture, gust and wind direction with every forecast: not worth a database row.
+    _unrecorded_attributes = frozenset({'image', 'still_image', 'gust', 'wind_direction'})
 
     def __init__(self, coordinator, description: MoinHamburgSensorDescription) -> None:
         super().__init__(coordinator, description.key)
