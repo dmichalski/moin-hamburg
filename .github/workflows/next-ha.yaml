@@ -28,7 +28,8 @@ jobs:
         with:
           python-version: "3.14"
       # The newest upload of pytest-homeassistant, beta or not; it pins the matching homeassistant. Pinning it
-      # exactly keeps pip from taking pre-releases of anything else.
+      # exactly keeps pip from taking pre-releases of anything else. The bluetooth extra pins the libraries its
+      # fixtures patch; without it pip takes the newest habluetooth, and every test fails in setup.
       - id: newest
         run: |
           version=$(curl -sf https://pypi.org/pypi/pytest-homeassistant/json | python3 -c '
@@ -37,7 +38,7 @@ jobs:
           print(max((v for v in releases if releases[v]), key=lambda v: max(f["upload_time"] for f in releases[v])))')
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Home Assistant $version" >> "$GITHUB_STEP_SUMMARY"
-      - run: pip install "pytest-homeassistant==${{ steps.newest.outputs.version }}"
+      - run: pip install "pytest-homeassistant[bluetooth]==${{ steps.newest.outputs.version }}"
       - run: python -m pytest
 
   report:

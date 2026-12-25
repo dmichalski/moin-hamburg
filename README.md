@@ -205,7 +205,9 @@ leaves it out). Serve `out/` over HTTP to try it, e.g. `python3 -m http.server
 
 The integration tests need Home Assistant's own test package,
 `pytest-homeassistant`, in the version of the Home Assistant release they test
-against (pinned in `requirements_test.txt`, raised by Dependabot). They also
+against (pinned in `requirements_test.txt`, raised by Dependabot), with its
+`bluetooth` extra: its fixtures patch the Bluetooth libraries in the versions
+Home Assistant uses, and without the extra pip installs newer ones. They also
 compare the moon phase with Home Assistant's moon sensor for every day from 1990
 to 2060, and they fail when Home Assistant reports the integration for using
 something deprecated. Every Thursday a workflow runs them against the newest
